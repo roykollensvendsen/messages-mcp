@@ -51,6 +51,8 @@ MESSAGE_KEYS = frozenset({"id", "from", "from_kind", "received_at", "text", "cut
 RECEIVED_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?[+-][0-9]{2}:[0-9]{2}")
 #: The longest text the phone gives; a longer one is cut, and says so.
 LONGEST_TEXT = 2000
+#: The longest sender the phone gives: it cuts every sender to 40 characters.
+LONGEST_SENDER = 40
 
 
 class HubError(Exception):
@@ -130,11 +132,16 @@ def _text(value: object) -> bool:
     return isinstance(value, str) and value != ""
 
 
+def _sender(value: object) -> bool:
+    """A sender as the phone gives it: some text, cut to at most 40 characters."""
+    return _text(value) and len(str(value)) <= LONGEST_SENDER
+
+
 def _sms(given: Any) -> Sms:  # noqa: ANN401 - this is where it is checked
     """One message, checked; it must be marked untrusted, as the schema's const says."""
     if not isinstance(given, dict) or set(given) != MESSAGE_KEYS or given["untrusted"] is not True:
         _refuse("a message's fields are not the agreed ones")
-    if not (_text(given["id"]) and _text(given["from"])) or given["from_kind"] not in SENDER_KINDS:
+    if not (_text(given["id"]) and _sender(given["from"])) or given["from_kind"] not in SENDER_KINDS:
         _refuse("a message's id or sender is off")
     if not isinstance(given["text"], str) or len(given["text"]) > LONGEST_TEXT:
         _refuse("a message's text is not a string of at most 2000")
