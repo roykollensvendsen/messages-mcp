@@ -339,6 +339,7 @@ OFF_SCHEMA = [
     lambda a: a.update(extra=1),
     lambda a: a["messages"][0].update(id=""),
     lambda a: a["messages"][0].update(from_kind="email"),
+    lambda a: a["messages"][0].update({"from": "x" * 41}),
     lambda a: a["messages"][0].update(received_at="yesterday"),
     lambda a: a["messages"][0].update(received_at="2026-11-19T14:02:11"),
     lambda a: a["messages"][0].update(received_at="2026-11-19T13:02:11Z"),
@@ -378,6 +379,12 @@ def test_a_time_that_fits_the_pattern_but_is_not_real_is_refused():
     with pytest.raises(BadAnswerError) as refused:
         parse(given)
     assert isinstance(refused.value.__cause__, ValueError)
+
+
+def test_a_sender_of_forty_characters_is_read():
+    """The phone cuts a sender to 40 characters, so 40 is the longest the bridge takes."""
+    given = answer(text("madeup00-1", sender="x" * 40, kind="name"))
+    assert parse(given).messages[0].sender == "x" * 40
 
 
 def test_the_schema_s_own_examples_are_read():
